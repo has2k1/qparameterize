@@ -18,7 +18,7 @@ from qparameterize import (
 # Test Fixtures
 # =============================================================================
 
-SIMPLE_QMD = """\
+SIMPLE_QMD = """
 ---
 title: Test
 ---
@@ -32,9 +32,9 @@ count = 10
 ```{python}
 print(f"Hello {name}, count is {count}")
 ```
-"""
+""".strip()
 
-MULTI_BLOCK_QMD = """\
+MULTI_BLOCK_QMD = """
 ---
 title: Multi Block Test
 ---
@@ -57,9 +57,9 @@ print(animal.upper())
 ```{python}
 print("done")
 ```
-"""
+""".strip()
 
-NO_PARAMS_QMD = """\
+NO_PARAMS_QMD = """
 ---
 title: No Parameters
 ---
@@ -71,7 +71,7 @@ x = 1
 ```{python}
 y = 2
 ```
-"""
+""".strip()
 
 
 # =============================================================================
@@ -81,13 +81,25 @@ y = 2
 
 class TestParseCodeBlocks:
     def test_single_code_block(self):
-        content = "```{python}\nx = 1\n```"
+        content = """
+```{python}
+x = 1
+```
+""".strip()
         blocks = parse_code_blocks(content)
         assert len(blocks) == 1
         assert blocks[0].language == "python"
 
     def test_multiple_code_blocks(self):
-        content = "```{python}\nx = 1\n```\n\n```{python}\ny = 2\n```"
+        content = """
+```{python}
+x = 1
+```
+
+```{python}
+y = 2
+```
+""".strip()
         blocks = parse_code_blocks(content)
         assert len(blocks) == 2
 
@@ -97,24 +109,43 @@ class TestParseCodeBlocks:
         assert blocks == []
 
     def test_code_block_with_options(self):
-        content = "```{python}\n#| label: foo\nx = 1\n```"
+        content = """
+```{python}
+#| label: foo
+x = 1
+```
+""".strip()
         blocks = parse_code_blocks(content)
         assert len(blocks) == 1
         assert blocks[0].options.get("label") == "foo"
 
     def test_code_block_without_options(self):
-        content = "```{python}\nx = 1\n```"
+        content = """
+```{python}
+x = 1
+```
+""".strip()
         blocks = parse_code_blocks(content)
         assert len(blocks) == 1
         assert blocks[0].options == {}
 
     def test_preserves_positions(self):
-        content = "prefix\n```{python}\nx = 1\n```\nsuffix"
+        content = """
+prefix
+```{python}
+x = 1
+```
+suffix
+""".strip()
         blocks = parse_code_blocks(content)
         assert blocks[0].start_pos == 7  # After "prefix\n"
         assert (
             content[blocks[0].start_pos : blocks[0].end_pos]
-            == "```{python}\nx = 1\n```"
+            == """
+```{python}
+x = 1
+```
+""".strip()
         )
 
 
@@ -125,32 +156,50 @@ class TestParseCodeBlocks:
 
 class TestParseOptions:
     def test_single_option(self):
-        block_content = "\n#| label: foo\nx = 1\n"
+        block_content = """
+#| label: foo
+x = 1
+"""
         options, code = parse_options(block_content)
         assert options == {"label": "foo"}
         assert code == "x = 1"
 
     def test_multiple_options(self):
-        block_content = "\n#| label: foo\n#| echo: false\nx = 1\n"
+        block_content = """
+#| label: foo
+#| echo: false
+x = 1
+"""
         options, code = parse_options(block_content)
         assert options == {"label": "foo", "echo": "false"}
         assert code == "x = 1"
 
     def test_multiline_option_value(self):
-        block_content = "\n#| fig-cap:\n#|   This is a long\n#|   caption\nx = 1\n"
+        block_content = """
+#| fig-cap:
+#|   This is a long
+#|   caption
+x = 1
+"""
         options, code = parse_options(block_content)
         assert "fig-cap" in options
         assert "long" in options["fig-cap"]
 
     def test_no_options(self):
-        block_content = "\nx = 1\ny = 2\n"
+        block_content = """
+x = 1
+y = 2
+"""
         options, code = parse_options(block_content)
         assert options == {}
         assert "x = 1" in code
 
     def test_malformed_option_no_colon(self):
         # Line starting with #| but no colon should be treated as code
-        block_content = "\n#| this has no colon\nx = 1\n"
+        block_content = """
+#| this has no colon
+x = 1
+"""
         options, code = parse_options(block_content)
         assert options == {}
 
@@ -173,7 +222,7 @@ class TestFindParametersBlock:
         assert param_block is None
 
     def test_multiple_parameters_blocks_raises(self):
-        content = """\
+        content = """
 ```{python}
 #| tags: [parameters]
 x = 1
@@ -183,7 +232,7 @@ x = 1
 #| tags: [parameters]
 y = 2
 ```
-"""
+""".strip()
         blocks = parse_code_blocks(content)
         with pytest.raises(ValueError, match="Multiple parameters blocks"):
             find_parameters_block(blocks)
@@ -200,7 +249,11 @@ class TestSubstituteParameters:
             start_pos=0,
             end_pos=100,
             language="python",
-            full_text=f"```{{python}}\n{code}\n```",
+            full_text=f"""
+```{{python}}
+{code}
+```
+""".strip(),
             content=f"\n{code}\n",
             options={},
             code=code,
@@ -248,7 +301,11 @@ class TestExtractDefaultParameters:
             start_pos=0,
             end_pos=100,
             language="python",
-            full_text=f"```{{python}}\n{code}\n```",
+            full_text=f"""
+```{{python}}
+{code}
+```
+""".strip(),
             content=f"\n{code}\n",
             options={},
             code=code,
