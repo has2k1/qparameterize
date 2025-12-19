@@ -2,7 +2,6 @@
 
 import pytest
 from pathlib import Path
-from copy import copy
 
 from qparameterize import (
     QuartoCodeBlock,
@@ -10,6 +9,7 @@ from qparameterize import (
     parse_options,
     find_parameters_block,
     substitute_parameters,
+    get_default_parameters,
     parameterize,
 )
 
@@ -78,6 +78,7 @@ y = 2
 # parse_code_blocks tests
 # =============================================================================
 
+
 class TestParseCodeBlocks:
     def test_single_code_block(self):
         content = "```{python}\nx = 1\n```"
@@ -111,12 +112,16 @@ class TestParseCodeBlocks:
         content = "prefix\n```{python}\nx = 1\n```\nsuffix"
         blocks = parse_code_blocks(content)
         assert blocks[0].start_pos == 7  # After "prefix\n"
-        assert content[blocks[0].start_pos:blocks[0].end_pos] == "```{python}\nx = 1\n```"
+        assert (
+            content[blocks[0].start_pos : blocks[0].end_pos]
+            == "```{python}\nx = 1\n```"
+        )
 
 
 # =============================================================================
 # parse_options tests
 # =============================================================================
+
 
 class TestParseOptions:
     def test_single_option(self):
@@ -154,6 +159,7 @@ class TestParseOptions:
 # find_parameters_block tests
 # =============================================================================
 
+
 class TestFindParametersBlock:
     def test_finds_parameters_block(self):
         blocks = parse_code_blocks(SIMPLE_QMD)
@@ -186,6 +192,7 @@ y = 2
 # =============================================================================
 # substitute_parameters tests
 # =============================================================================
+
 
 class TestSubstituteParameters:
     def _make_block(self, code: str) -> QuartoCodeBlock:
@@ -231,8 +238,58 @@ class TestSubstituteParameters:
 
 
 # =============================================================================
+# extract_default_parameters tests
+# =============================================================================
+
+
+class TestExtractDefaultParameters:
+    def _make_block(self, code: str) -> QuartoCodeBlock:
+        return QuartoCodeBlock(
+            start_pos=0,
+            end_pos=100,
+            language="python",
+            full_text=f"```{{python}}\n{code}\n```",
+            content=f"\n{code}\n",
+            options={},
+            code=code,
+        )
+
+    def test_string_parameter(self):
+        block = self._make_block('name = "default"')
+        defaults = get_default_parameters(block)
+        assert defaults == {"name": "default"}
+
+    def test_number_parameter(self):
+        block = self._make_block("count = 42")
+        defaults = get_default_parameters(block)
+        assert defaults == {"count": "42"}
+
+    def test_boolean_parameter(self):
+        block = self._make_block("flag = True")
+        defaults = get_default_parameters(block)
+        assert defaults == {"flag": "True"}
+
+    def test_multiple_parameters_preserves_order(self):
+        block = self._make_block('name = "default"\ncount = 10\nflag = False')
+        defaults = get_default_parameters(block)
+        assert list(defaults.keys()) == ["name", "count", "flag"]
+        assert defaults == {"name": "default", "count": "10", "flag": "False"}
+
+    def test_single_quoted_string(self):
+        block = self._make_block("name = 'default'")
+        defaults = get_default_parameters(block)
+        assert defaults == {"name": "default"}
+
+    def test_float_parameter(self):
+        block = self._make_block("rate = 3.14")
+        defaults = get_default_parameters(block)
+        assert defaults == {"rate": "3.14"}
+
+
+# =============================================================================
 # Integration tests
 # =============================================================================
+
 
 class TestParameterizeIntegration:
     def test_full_workflow(self, tmp_path: Path):
@@ -241,7 +298,8 @@ class TestParameterizeIntegration:
         input_file.write_text(SIMPLE_QMD)
 
         # Run parameterize
-        output_path = parameterize(str(input_file), name="elephant", count=7)
+        params = {"name": "elephant", "count": 7}
+        output_path = parameterize(str(input_file), params)
 
         # Check output file exists
         output_file = Path(output_path)
@@ -259,7 +317,7 @@ class TestParameterizeIntegration:
         input_file = tmp_path / "test.qmd"
         input_file.write_text(MULTI_BLOCK_QMD)
 
-        output_path = parameterize(str(input_file), animal="dog")
+        output_path = parameterize(str(input_file), {"animal": "dog"})
         content = Path(output_path).read_text()
 
         # All blocks should have labels with the parameter value
@@ -270,7 +328,7 @@ class TestParameterizeIntegration:
         input_file = tmp_path / "test.qmd"
         input_file.write_text(MULTI_BLOCK_QMD)
 
-        output_path = parameterize(str(input_file), animal="dog")
+        output_path = parameterize(str(input_file), {"animal": "dog"})
         content = Path(output_path).read_text()
 
         # Existing labels should be incorporated
@@ -281,9 +339,37 @@ class TestParameterizeIntegration:
         input_file = tmp_path / "myfile.qmd"
         input_file.write_text(SIMPLE_QMD)
 
-        output_path = parameterize(str(input_file), name="test", count=1)
+        output_path = parameterize(str(input_file), {"name": "test", "count": 1})
 
         assert output_path == str(tmp_path / "myfile--test-1.qmd")
+
+    def test_output_filename_includes_defaults(self, tmp_path: Path):
+        # Only override count, name should use default
+        input_file = tmp_path / "myfile.qmd"
+        input_file.write_text(SIMPLE_QMD)
+
+        output_path = parameterize(str(input_file), {"count": 42})
+
+        # Should include default "default" for name, and overridden 42 for count
+        assert output_path == str(tmp_path / "myfile--default-42.qmd")
+
+    def test_output_filename_declaration_order(self, tmp_path: Path):
+        # Even when params passed in different order, filename should follow declaration order
+        input_file = tmp_path / "myfile.qmd"
+        input_file.write_text(SIMPLE_QMD)
+
+        # Pass count before name (opposite of declaration order)
+        output_path = parameterize(str(input_file), {"count": 1, "name": "test"})
+
+        # Filename should still be name-count order (declaration order)
+        assert output_path == str(tmp_path / "myfile--test-1.qmd")
+
+    def test_unknown_parameter_raises_error(self, tmp_path: Path):
+        input_file = tmp_path / "myfile.qmd"
+        input_file.write_text(SIMPLE_QMD)
+
+        with pytest.raises(ValueError, match="Unknown parameters"):
+            parameterize(str(input_file), {"name": "test", "unknown": "value"})
 
     def test_custom_output_filename(self, tmp_path: Path):
         input_file = tmp_path / "test.qmd"
@@ -291,7 +377,7 @@ class TestParameterizeIntegration:
         custom_output = tmp_path / "custom_name.qmd"
 
         output_path = parameterize(
-            str(input_file), output=str(custom_output), name="x", count=1
+            str(input_file), {"name": "x", "count": 1}, output=str(custom_output)
         )
 
         assert output_path == str(custom_output)

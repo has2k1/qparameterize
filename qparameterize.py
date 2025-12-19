@@ -13,6 +13,17 @@ from pathlib import Path
 from typing import Any
 
 
+# Regex patterns for matching Python parameter assignments
+PARAMETER_PATTERNS = [
+    # string: name = "value" or name = 'value'
+    re.compile(r'(?P<name>\w+)\s*=\s*(?P<quote>["\'])(?P<value>[^"\']*)(?P=quote)'),
+    # number: name = 42 or name = 3.14
+    re.compile(r"(?P<name>\w+)\s*=\s*(?P<value>-?\d+\.?\d*)"),
+    # bool: name = True or name = False
+    re.compile(r"(?P<name>\w+)\s*=\s*(?P<value>True|False)"),
+]
+
+
 @dataclass
 class QuartoCodeBlock:
     """
@@ -205,23 +216,41 @@ def substitute_parameters(
         quote = d.get("quote", "")
         return f"{name} = {quote}{value}{quote}"
 
-    patterns = [
-        # string
-        re.compile(r'(?P<name>\w+)\s*=\s*(?P<quote>["\'])(?P<value>[^"\']*)(?P=quote)'),
-        # number
-        re.compile(r"(?P<name>\w+)\s*=\s*(?P<value>-?\d+\.?\d*)"),
-        # bool
-        re.compile(r"(?P<name>\w+)\s*=\s*(?P<value>True|False)"),
-    ]
-
     new_block = copy(code_block)
-    for pattern in patterns:
+    for pattern in PARAMETER_PATTERNS:
         new_block.code = pattern.sub(substitute, new_block.code)
 
     return new_block
 
 
-def set_parameters(content: str, **params: str | float | bool) -> str:
+def get_default_parameters(code_block: QuartoCodeBlock) -> dict[str, Any]:
+    """
+    Get default parameter values from a parameters block in declaration order.
+
+    Parameters
+    ----------
+    code_block
+        The parameters code block.
+
+    Returns
+    -------
+        Dictionary mapping parameter names to their default values,
+        ordered by declaration order in the code.
+    """
+    defaults: dict[str, Any] = {}
+
+    # Process line by line to preserve declaration order
+    for line in code_block.code.split("\n"):
+        for pattern in PARAMETER_PATTERNS:
+            match = pattern.search(line)
+            if match and match.group("name") not in defaults:
+                defaults[match.group("name")] = match.group("value")
+                break
+
+    return defaults
+
+
+def set_parameters(content: str, params: dict[str, str | float | bool]) -> str:
     """
     Substitute parameter values in the parameters block.
 
@@ -229,7 +258,7 @@ def set_parameters(content: str, **params: str | float | bool) -> str:
     ----------
     content
         The Quarto document content.
-    **params
+    params
         Parameter key-value pairs to substitute.
 
     Returns
@@ -307,9 +336,9 @@ def add_labels(content: str, base_label: str) -> str:
     return modified_content
 
 
-def generate_output_filename(base_filename: Path, label: str) -> Path:
+def make_output_filename(base_filename: Path, label: str) -> Path:
     """
-    Generate output filename from parameters.
+    Make output filename from parameters.
 
     Parameters
     ----------
@@ -331,8 +360,45 @@ def generate_output_filename(base_filename: Path, label: str) -> Path:
         return new_name
 
 
+def compute_base_label(content: str, params: dict[str, Any]) -> str:
+    """
+    Compute the base label from document content and parameter overrides.
+
+    Parameters
+    ----------
+    content
+        The Quarto document content.
+    params
+        Parameter key-value pairs to substitute.
+
+    Returns
+    -------
+        A label string with parameter values in declaration order.
+
+    Raises
+    ------
+    ValueError
+        If parameters block not found or unknown parameters passed.
+    """
+    blocks = parse_code_blocks(content)
+    params_block = find_parameters_block(blocks)
+    if params_block is None:
+        raise ValueError(
+            "No parameters block found. Add a code block with #| tags: [parameters]"
+        )
+
+    default_params = get_default_parameters(params_block)
+
+    unknown = set(params.keys()) - set(default_params.keys())
+    if unknown:
+        raise ValueError(f"Unknown parameters: {', '.join(sorted(unknown))}")
+
+    merged = {name: params.get(name, value) for name, value in default_params.items()}
+    return "-".join(str(v) for v in merged.values())
+
+
 def parameterize(
-    filename: str, output: str | None = None, **params: str | float | bool
+    filename: str, params: dict[str, str | float | bool], output: str | None = None
 ) -> str:
     """
     Parameterize a Quarto document by substituting parameter values and adding labels.
@@ -344,10 +410,10 @@ def parameterize(
     ----------
     filename
         Path to the .qmd file.
+    params
+        Parameter name-value pairs to substitute.
     output
         Output filename. If None, auto-generated from parameters.
-    **params
-        Parameter key-value pairs to substitute.
 
     Returns
     -------
@@ -361,31 +427,40 @@ def parameterize(
         If parameters block not found or invalid.
     """
     filename = Path(filename)
-
-    # Read the file
     content = filename.read_text()
 
-    # Step 1: Set parameters
-    content = set_parameters(content, **params)
-
-    # Step 2: Generate label from passed in merged parameters
-    base_label = "-".join(str(v) for v in params.values())
-
-    # Step 3: Add labels to all blocks
+    base_label = compute_base_label(content, params)
+    content = set_parameters(content, params)
     content = add_labels(content, base_label)
 
     # Write output file
     if output:
         output_filename = Path(output)
     else:
-        output_filename = generate_output_filename(filename, base_label)
+        output_filename = make_output_filename(filename, base_label)
     output_filename.write_text(content)
 
     return str(output_filename)
 
 
 def parse_pair(s: str) -> tuple[str, str]:
-    # Accept: "k:v" and "k: v"
+    """
+    Parse a KEY:VALUE string into a tuple.
+
+    Parameters
+    ----------
+    s
+        String in "KEY:VALUE" format.
+
+    Returns
+    -------
+        Tuple of (key, value) with whitespace stripped.
+
+    Raises
+    ------
+    argparse.ArgumentTypeError
+        If string doesn't contain ':' or key is empty.
+    """
     if ":" not in s:
         raise argparse.ArgumentTypeError("Expected NAME:VALUE")
     k, v = s.split(":", 1)
@@ -395,17 +470,34 @@ def parse_pair(s: str) -> tuple[str, str]:
     return k, v
 
 
-def parse_yaml(s: str) -> list[tuple[str, Any]]:
+def parse_yaml(filename: str) -> list[tuple[str, Any]]:
+    """
+    Parse a YAML file into a list of key-value tuples.
+
+    Parameters
+    ----------
+    s
+        Path to the YAML file.
+
+    Returns
+    -------
+        List of (key, value) tuples from the YAML mapping.
+
+    Raises
+    ------
+    argparse.ArgumentTypeError
+        If file not found, invalid YAML, or not a mapping.
+    """
     import yaml
 
-    path = Path(s)
+    path = Path(filename)
     if not path.exists():
-        raise argparse.ArgumentTypeError(f"YAML file not found: {s}")
+        raise argparse.ArgumentTypeError(f"YAML file not found: {path}")
 
     try:
         data = yaml.safe_load(path.read_text())
     except yaml.YAMLError as e:
-        raise argparse.ArgumentTypeError(f"Invalid YAML in {s}: {e}")
+        raise argparse.ArgumentTypeError(f"Invalid YAML in {path}: {e}")
 
     if not isinstance(data, dict):
         raise argparse.ArgumentTypeError(
@@ -438,7 +530,8 @@ are written to distinct output paths and do not conflict across runs.
     )
     parser.add_argument("filename")
     parser.add_argument(
-        "-o", "--output",
+        "-o",
+        "--output",
         help="Output filename (default: auto-generated from parameters)",
     )
 
@@ -458,15 +551,15 @@ are written to distinct output paths and do not conflict across runs.
         help="YAML file with parameter values",
     )
 
-    kwargs = {}
+    params = {}
     args = parser.parse_args()
 
     if args.P:
         for name, value in args.P:
-            if name in kwargs:
+            if name in params:
                 raise SystemExit(f"Duplicate parameter: {name}")
-            kwargs[name] = value
+            params[name] = value
     else:
-        kwargs = {name: value for name, value in args.execute_params}
+        params = {name: value for name, value in args.execute_params}
 
-    parameterize(args.filename, output=args.output, **kwargs)
+    parameterize(args.filename, params, output=args.output)
