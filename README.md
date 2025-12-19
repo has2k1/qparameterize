@@ -63,6 +63,12 @@ The output file has:
 - Substituted parameter values
 - Unique labels on all code blocks (e.g., `#| label: dog-10--1`)
 
+You can also specific the name of the output file. e.g.
+
+```bash
+uv run python qparameterize.py input.qmd -P animal:dog -P count:10 -o ten-dogs.qmd
+```
+
 ## Example YAML params file
 
 ```yaml

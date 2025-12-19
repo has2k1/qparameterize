@@ -284,3 +284,15 @@ class TestParameterizeIntegration:
         output_path = parameterize(str(input_file), name="test", count=1)
 
         assert output_path == str(tmp_path / "myfile--test-1.qmd")
+
+    def test_custom_output_filename(self, tmp_path: Path):
+        input_file = tmp_path / "test.qmd"
+        input_file.write_text(SIMPLE_QMD)
+        custom_output = tmp_path / "custom_name.qmd"
+
+        output_path = parameterize(
+            str(input_file), output=str(custom_output), name="x", count=1
+        )
+
+        assert output_path == str(custom_output)
+        assert custom_output.exists()

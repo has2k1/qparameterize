@@ -331,7 +331,9 @@ def generate_output_filename(base_filename: Path, label: str) -> Path:
         return new_name
 
 
-def parameterize(filename: str, **params: str | float | bool) -> str:
+def parameterize(
+    filename: str, output: str | None = None, **params: str | float | bool
+) -> str:
     """
     Parameterize a Quarto document by substituting parameter values and adding labels.
 
@@ -342,6 +344,8 @@ def parameterize(filename: str, **params: str | float | bool) -> str:
     ----------
     filename
         Path to the .qmd file.
+    output
+        Output filename. If None, auto-generated from parameters.
     **params
         Parameter key-value pairs to substitute.
 
@@ -371,7 +375,10 @@ def parameterize(filename: str, **params: str | float | bool) -> str:
     content = add_labels(content, base_label)
 
     # Write output file
-    output_filename = generate_output_filename(filename, base_label)
+    if output:
+        output_filename = Path(output)
+    else:
+        output_filename = generate_output_filename(filename, base_label)
     output_filename.write_text(content)
 
     return str(output_filename)
@@ -430,6 +437,10 @@ are written to distinct output paths and do not conflict across runs.
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("filename")
+    parser.add_argument(
+        "-o", "--output",
+        help="Output filename (default: auto-generated from parameters)",
+    )
 
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(
@@ -458,4 +469,4 @@ are written to distinct output paths and do not conflict across runs.
     else:
         kwargs = {name: value for name, value in args.execute_params}
 
-    parameterize(args.filename, **kwargs)
+    parameterize(args.filename, output=args.output, **kwargs)
