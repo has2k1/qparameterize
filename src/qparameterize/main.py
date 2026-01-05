@@ -92,6 +92,7 @@ the jupyter engine.
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(
         "-P",
+        "--execute-param",
         action="append",
         type=parse_pair,
         default=[],
@@ -108,8 +109,8 @@ the jupyter engine.
     params = {}
     args = parser.parse_args()
 
-    if args.P:
-        for name, value in args.P:
+    if args.execute_param:
+        for name, value in args.execute_param:
             if name in params:
                 raise SystemExit(f"Duplicate parameter: {name}")
             params[name] = value
