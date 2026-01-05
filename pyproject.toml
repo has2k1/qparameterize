@@ -1,9 +1,16 @@
 [project]
 name = "qparameterize"
-description = "Parameterise a quarto file"
+dynamic = ["version"]
+description = "Parameterise a Quarto document for the Jupyter Engine"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
+keywords = [
+  "quarto",
+]
+authors = [
+    {name = "Hassan Kibirige", email = "has2k1@gmail.com"},
+]
 dependencies = [
     "pyyaml>=6.0",
 ]
@@ -22,6 +29,10 @@ build-backend = "hatchling.build"
 
 [project.scripts]
 qparameterize = "qparameterize.main:main"
+
+[project.urls]
+Issues = "https://github.com/has2k1/qparameterize/issues"
+Source = "https://github.com/has2k1/qparameterize"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/qparameterize"]
