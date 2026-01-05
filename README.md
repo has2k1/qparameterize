@@ -20,16 +20,16 @@ These prefixes are the automatic labels of the cells.
 Even when cells are labelled, those labels are only unique within the file.
 When you render multiple parameterized versions, the last run overwrites all previous outputs.
 
-e.g. If you render a file `country.qmd` with parameters to html
+e.g. If you render a file `map.qmd` with parameters to html
 
 ```bash
-quarto render country.qmd -P name=afghanistan -o afghanistan.html
+quarto render map.qmd -P country:afghanistan -o afghanistan.html
 ...
-quarto render country.qmd -P name=zimbabwe -o zimbabwe.html
+quarto render map.qmd -P country:zimbabwe -o zimbabwe.html
 ```
 
-The artifacts for all renderings will be stored in `_site/country/`.
-If the first cell of `country.qmd` has an image output it will be saved as `_site/country/figure-html/cell-output-1.png` for all the renderings.
+The artifacts for all renderings will be stored in `_site/map/`.
+If the first cell of `map.qmd` has an image output it will be saved as `_site/map/figure-html/cell-output-1.png` for all the renderings.
 _All the HTML files will show display images from the last rendering!_
 
 ## Solution
@@ -88,6 +88,13 @@ uv run qparameterize input.qmd --execute-params params.yaml
 uv run qparameterize input.qmd -P animal:dog -P count:10 -o ten-dogs.qmd
 ```
 
+#### Example YAML params file
+
+```yaml
+animal: dog
+count: 10
+```
+
 ### Output
 
 A new file with parameter values in the filename:
@@ -100,11 +107,28 @@ The output file has:
 - Substituted parameter values
 - Unique labels on all code blocks (e.g., `#| label: dog-10--1`)
 
-### Example YAML params file
+### Cleaning up
+
+To delete all previously generated files:
+
+```bash
+uv run qparameterize --clean
+```
+
+The generated files are tracked in `.quarto/qparameterize.txt`.
+
+### In A Quarto Project
+
+Parameterize in the `pre-render` step and clean up in the `post-render`.
 
 ```yaml
-animal: elephant
-count: 7
+project:
+  type: website
+  pre-render:
+    - uv run qparameterize input.qmd -P animal:dog -P count:10
+    - uv run qparameterize input.qmd -P animal:elephant -P count:7
+  post-render:
+    - uv run qparameterize --clean
 ```
 
 ## Development

@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from .qparameterize import parameterize
+from .qparameterize import clean, parameterize, record_output
 
 
 def parse_pair(s: str) -> tuple[str, str]:
@@ -82,7 +82,7 @@ the jupyter engine.
 """,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("filename")
+    parser.add_argument("filename", nargs="?", help="Input .qmd file")
     parser.add_argument(
         "-o",
         "--output",
@@ -105,10 +105,24 @@ the jupyter engine.
         default=[],
         help="YAML file with parameter values",
     )
+    group.add_argument(
+        "--clean",
+        action="store_true",
+        help="Delete all previously generated parameterized files",
+    )
 
-    params = {}
     args = parser.parse_args()
 
+    # Handle --clean
+    if args.clean:
+        _ = clean()
+        return
+
+    # Handle parameterization - filename is required
+    if not args.filename:
+        parser.error("filename is required for parameterization")
+
+    params = {}
     if args.execute_param:
         for name, value in args.execute_param:
             if name in params:
@@ -117,7 +131,8 @@ the jupyter engine.
     else:
         params = {name: value for name, value in args.execute_params}
 
-    parameterize(args.filename, params, output=args.output)
+    output_path = parameterize(args.filename, params, output=args.output)
+    record_output(output_path)
 
 
 if __name__ == "__main__":

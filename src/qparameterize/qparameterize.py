@@ -21,6 +21,8 @@ PARAMETER_PATTERNS = [
     # bool: name = True or name = False
     re.compile(r"(?P<name>\w+)\s*=\s*(?P<value>True|False)"),
 ]
+# Path to the tracking file
+TRACKING_FILE = Path(".quarto") / "qparameterize.txt"
 
 
 @dataclass
@@ -440,3 +442,54 @@ def parameterize(
     output_filename.write_text(content)
 
     return str(output_filename)
+
+
+def record_output(output_path: str) -> None:
+    """
+    Record a generated output file in the tracking file.
+
+    Parameters
+    ----------
+    output_path
+        Path to the generated file.
+    """
+    TRACKING_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    # Read existing entries to avoid duplicates
+    existing: set[str] = set()
+    if TRACKING_FILE.exists():
+        existing = set(TRACKING_FILE.read_text().strip().split("\n"))
+        existing.discard("")  # Remove empty strings
+
+    # Add new entry if not already present
+    if output_path not in existing:
+        with TRACKING_FILE.open("a") as f:
+            f.write(f"{output_path}\n")
+
+
+def clean() -> list[str]:
+    """
+    Delete all tracked parameterized files and clear the tracking file.
+
+    Returns
+    -------
+        List of deleted file paths.
+    """
+    deleted: list[str] = []
+
+    if not TRACKING_FILE.exists():
+        return deleted
+
+    # Read and delete each tracked file
+    for line in TRACKING_FILE.read_text().strip().split("\n"):
+        if not line:
+            continue
+        path = Path(line)
+        if path.exists():
+            path.unlink()
+            deleted.append(line)
+
+    # Clear the tracking file
+    TRACKING_FILE.write_text("")
+
+    return deleted

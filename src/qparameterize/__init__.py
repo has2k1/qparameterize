@@ -1,19 +1,23 @@
 from .qparameterize import (
     QuartoCodeBlock,
+    clean,
+    get_default_parameters,
+    find_parameters_block,
+    parameterize,
     parse_code_blocks,
     parse_options,
-    find_parameters_block,
+    record_output,
     substitute_parameters,
-    get_default_parameters,
-    parameterize,
 )
 
 __all__ = [
     "QuartoCodeBlock",
+    "clean",
+    "get_default_parameters",
+    "find_parameters_block",
+    "parameterize",
     "parse_code_blocks",
     "parse_options",
-    "find_parameters_block",
+    "record_output",
     "substitute_parameters",
-    "get_default_parameters",
-    "parameterize",
 ]
