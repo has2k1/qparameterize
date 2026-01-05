@@ -181,7 +181,7 @@ x = 1
 #|   caption
 x = 1
 """
-        options, code = parse_options(block_content)
+        options, _ = parse_options(block_content)
         assert "fig-cap" in options
         assert "long" in options["fig-cap"]
 
@@ -200,7 +200,7 @@ y = 2
 #| this has no colon
 x = 1
 """
-        options, code = parse_options(block_content)
+        options, _ = parse_options(block_content)
         assert options == {}
 
 

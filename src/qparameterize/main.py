@@ -59,11 +59,11 @@ def parse_yaml(filename: str) -> list[tuple[str, Any]]:
         raise argparse.ArgumentTypeError(f"YAML file not found: {path}")
 
     try:
-        data = yaml.safe_load(path.read_text())
+        data: dict[str, Any] = yaml.safe_load(path.read_text())
     except yaml.YAMLError as e:
         raise argparse.ArgumentTypeError(f"Invalid YAML in {path}: {e}")
 
-    if not isinstance(data, dict):
+    if not isinstance(data, dict):  # pyright: ignore[reportUnnecessaryIsInstance]
         raise argparse.ArgumentTypeError(
             f"YAML file must contain a mapping, got {type(data).__name__}"
         )

@@ -10,9 +10,10 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pre-commit>=4.0.0",
     "pytest>=9.0.2",
-    "ruff>=0.14.10",
     "pyright>=1.1.407",
+    "ruff>=0.14.10",
 ]
 
 [build-system]
@@ -25,8 +26,20 @@ qparameterize = "qparameterize.main:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/qparameterize"]
 
+########## Tool - ruff ##########
 [tool.ruff]
 src = ["src"]
 
+# Allow autofix for all enabled rules (when `--fix`) is provided
+fixable = ["ALL"]
+
 [tool.uv]
 package = true
+
+########## Tool - pyright ##########
+[tool.pyright]
+include = [
+    "src/",
+    "tests",
+]
+typeCheckingMode = "strict"

@@ -5,11 +5,17 @@ This module provides functionality to parameterize Quarto (.qmd) files by
 substituting parameter values and adding labels to code blocks.
 """
 
+from __future__ import annotations
+
 import re
 from copy import copy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from typing import Any
 
 
 # Regex patterns for matching Python parameter assignments
@@ -95,7 +101,7 @@ def parse_code_blocks(content: str) -> list[QuartoCodeBlock]:
     -------
         List of parsed code blocks.
     """
-    blocks = []
+    blocks: list[QuartoCodeBlock] = []
     # Pattern to match ```{python} ... ```
     pattern = re.compile(r"```\{python\}(.*?)```", flags=re.DOTALL)
 
@@ -133,7 +139,7 @@ def parse_options(block_content: str) -> tuple[dict[str, Any], str]:
         A tuple of (options dict, pure code string).
     """
     lines = block_content.split("\n")[1:-1]
-    options = {}
+    options: dict[str, Any] = {}
     code_start = 0
     # Multline values appear on a line without a key. They are associated with the
     # previous key and we  keep track of it.
@@ -179,7 +185,7 @@ def find_parameters_block(blocks: list[QuartoCodeBlock]) -> QuartoCodeBlock | No
     ValueError
         If multiple parameter blocks are found.
     """
-    param_blocks = []
+    param_blocks: list[QuartoCodeBlock] = []
     for block in blocks:
         if isinstance(block.tags, list) and "parameters" in block.tags:
             param_blocks.append(block)
@@ -193,7 +199,7 @@ def find_parameters_block(blocks: list[QuartoCodeBlock]) -> QuartoCodeBlock | No
 
 
 def substitute_parameters(
-    code_block: QuartoCodeBlock, params: dict[str, Any]
+    code_block: QuartoCodeBlock, params: Mapping[str, Any]
 ) -> QuartoCodeBlock:
     """
     Substitute parameter definitions in the parameters block using regex.
@@ -210,7 +216,7 @@ def substitute_parameters(
         A new block with the custom parameter definitions.
     """
 
-    def substitute(match):
+    def substitute(match: re.Match[str]):
         d = match.groupdict()
         name = match.group("name")
         value = params.get(name, d["value"])
@@ -251,7 +257,7 @@ def get_default_parameters(code_block: QuartoCodeBlock) -> dict[str, Any]:
     return defaults
 
 
-def set_parameters(content: str, params: dict[str, str | float | bool]) -> str:
+def set_parameters(content: str, params: Mapping[str, str | float | bool]) -> str:
     """
     Substitute parameter values in the parameters block.
 
@@ -361,7 +367,7 @@ def make_output_filename(base_filename: Path, label: str) -> Path:
         return new_name
 
 
-def compute_base_label(content: str, params: dict[str, Any]) -> str:
+def compute_base_label(content: str, params: Mapping[str, Any]) -> str:
     """
     Compute the base label from document content and parameter overrides.
 
@@ -399,7 +405,9 @@ def compute_base_label(content: str, params: dict[str, Any]) -> str:
 
 
 def parameterize(
-    filename: str, params: dict[str, str | float | bool], output: str | None = None
+    filename: str,
+    params: Mapping[str, str | int | float | bool],
+    output: str | None = None,
 ) -> str:
     """
     Parameterize a Quarto document by substituting parameter values and adding labels.
@@ -427,8 +435,8 @@ def parameterize(
     ValueError
         If parameters block not found or invalid.
     """
-    filename = Path(filename)
-    content = filename.read_text()
+    filepath = Path(filename)
+    content = filepath.read_text()
 
     base_label = compute_base_label(content, params)
     content = set_parameters(content, params)
@@ -438,7 +446,7 @@ def parameterize(
     if output:
         output_filename = Path(output)
     else:
-        output_filename = make_output_filename(filename, base_label)
+        output_filename = make_output_filename(filepath, base_label)
     output_filename.write_text(content)
 
     return str(output_filename)
