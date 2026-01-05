@@ -1,6 +1,5 @@
 [project]
 name = "qparameterize"
-version = "0.1.0"
 description = "Parameterise a quarto file"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -17,7 +16,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project.scripts]
@@ -25,6 +24,9 @@ qparameterize = "qparameterize.main:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/qparameterize"]
+
+[tool.hatch.version]
+source = "vcs"
 
 ########## Tool - ruff ##########
 [tool.ruff]
