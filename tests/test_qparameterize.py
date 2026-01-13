@@ -421,6 +421,22 @@ class TestParameterizeIntegration:
         # Filename should still be name-count order (declaration order)
         assert output_path == str(tmp_path / "myfile--test-1.qmd")
 
+    def test_spaces_in_parameter_values_replaced_with_underscores(self, tmp_path: Path):
+        input_file = tmp_path / "test.qmd"
+        input_file.write_text(SIMPLE_QMD)
+
+        output_path = parameterize(str(input_file), {"name": "hello world", "count": 5})
+
+        # Spaces should be replaced with underscores in filename
+        assert output_path == str(tmp_path / "test--hello_world-5.qmd")
+
+        # Labels should also have underscores instead of spaces
+        content = Path(output_path).read_text()
+        assert "hello_world" in content
+        assert (
+            "hello world" not in content.split("```")[0]
+        )  # Not in labels/filename parts
+
     def test_unknown_parameter_raises_error(self, tmp_path: Path):
         input_file = tmp_path / "myfile.qmd"
         input_file.write_text(SIMPLE_QMD)

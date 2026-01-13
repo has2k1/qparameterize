@@ -401,7 +401,7 @@ def compute_base_label(content: str, params: Mapping[str, Any]) -> str:
         raise ValueError(f"Unknown parameters: {', '.join(sorted(unknown))}")
 
     merged = {name: params.get(name, value) for name, value in default_params.items()}
-    return "-".join(str(v) for v in merged.values())
+    return "-".join(str(v) for v in merged.values()).replace(" ", "_")
 
 
 def parameterize(
